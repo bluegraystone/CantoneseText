@@ -7,9 +7,11 @@ if os.name=='nt':
     appdirs._get_win_folder=lambda name: str(W/'home')
 import yaml,soundfile as sf,numpy as np
 from TTS_infer_pack.TTS import TTS,TTS_Config
-def load():
+def load(weights=None):
     cfg=yaml.safe_load(Path('GPT_SoVITS/configs/tts_infer.yaml').read_text(encoding='utf8'))
     cfg['custom']=dict(cfg['v2Pro'],device='cpu',is_half=False)
+    if weights:
+        cfg['custom'].update(t2s_weights_path=str(weights[0]),vits_weights_path=str(weights[1]))
     path=W/'temp'/'cpu.yaml'
     path.write_text(yaml.safe_dump(cfg),encoding='utf8')
     return TTS(TTS_Config(str(path)))
