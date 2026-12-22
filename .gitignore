@@ -1,0 +1,12 @@
+*
+!/.gitignore
+!/README.md
+!/env.cmd
+!/restore.py
+!/Start.cmd
+!/Train.cmd
+!/work/
+!/work/recognize.py
+!/work/studio.py
+!/work/engine.py
+!/work/test_voice.py
