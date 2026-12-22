@@ -35,9 +35,15 @@ def speak(name,text,target):
     p=W/'roles'/(name+'.json')
     source,prompt=json.loads(p.read_text(encoding='utf8'))
     from engine import load,say
-    if model is None:model=load()
+    weights=(p.with_suffix('.ckpt'),p.with_suffix('.pth'))
+    if any(x.exists() for x in weights) and not all(x.is_file() for x in weights):
+        raise ValueError('专属权重必须同时包含同名 .ckpt 和 .pth')
+    key=weights if all(x.is_file() for x in weights) else None
+    if model is None or model[0]!=key:
+        model=None
+        model=(key,load(key))
     out=W/'output'/(uuid.uuid4().hex+'.wav')
-    say(model,p.with_suffix('.wav'),prompt,source,text,langs[target],out)
+    say(model[1],p.with_suffix('.wav'),prompt,source,text,langs[target],out)
     return str(out)
 import tkinter as tk
 from tkinter import ttk,filedialog,messagebox
