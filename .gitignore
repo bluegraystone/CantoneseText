@@ -10,3 +10,6 @@
 !/work/studio.py
 !/work/engine.py
 !/work/test_voice.py
+
+!/work/training.py
+!/work/check_roles.py
