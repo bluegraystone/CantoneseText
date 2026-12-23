@@ -1,0 +1,135 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>粤声 · 配音工作台</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1150px;padding:24px;background:#f3f5f3;color:#193430;font:15px/1.6 "Microsoft YaHei",sans-serif}header,.bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{justify-content:space-between}h1{font-size:24px}h2{font-size:18px;margin:0 0 14px}main{display:grid;grid-template-columns:330px 1fr;gap:18px}section{background:white;padding:22px;border-radius:15px;margin:12px 0;border:1px solid #dae3df}input,button,select,textarea,a{font:inherit;border-radius:8px;padding:8px 11px;color:inherit}button,a{cursor:pointer;border:0;background:#e8f1ee;font-weight:600}button:hover{background:#d2e7df}button:disabled{opacity:.5;cursor:wait}input,select,textarea{border:1px solid #cad9d4;max-width:100%}textarea{display:block;width:100%;margin:10px 0;resize:vertical}audio{width:100%;height:40px;margin-top:10px}.primary{background:#066b58;color:white}.primary:hover{background:#075246}small,p{color:#516960}p{margin:10px 0}#msg{position:sticky;top:0;background:#fff3d5;padding:10px 15px;border-radius:9px;z-index:1}summary{cursor:pointer;font-weight:bold}#parts>div{border-left:3px solid #a5cfc2;padding-left:10px;margin-top:12px}#parts button{padding:4px 10px;margin:0 4px}input[type=file]{font-size:12px;width:100%}@media(max-width:800px){main{display:block}body{padding:12px}}
+</style>
+<header><h1>粤声 · 配音工作台</h1><small id="device">CantoneseText / 0.1</small></header>
+<div id="msg" role="status">连接引擎中…</div>
+<main><aside><section><h2>01　选择声音</h2>
+<select id="role" aria-label="角色"></select><button onclick="refresh()">刷新</button>
+<p><button onclick="preview()">听原声</button> <button onclick="pack()">导出快速包</button></p>
+<audio id="ref" controls></audio>
+</section><section><details open><summary>新建或导入声音</summary>
+<p>录一段 3–10 秒清晰人声。快速克隆不更新模型权重。</p>
+<input id="name" placeholder="名称，例如 张先生" maxlength="32">
+<p>原声语言 <select id="src"><option value="yue">粤语</option><option value="zh">普通话</option></select></p>
+<input type="file" id="sample" accept=".wav" aria-label="参考 WAV">
+<audio id="newRef" controls hidden></audio>
+<p><button onclick="record(this,true)">录参考音</button> <button onclick="transcribe()">识别原话</button></p>
+<textarea id="prompt" rows="3" placeholder="请核对参考音的逐字原文"></textarea>
+<label><input type="checkbox" id="consent">本人或已获说话人授权</label>
+<p><button class="primary" onclick="createRole(false)">保存为新角色</button></p>
+<p><button onclick="material()">追加到当前角色的训练集</button></p>
+<small>每段 3–10 秒，原文限一行。只积累素材，不自动训练。</small>
+<hr><p>已有快速包？填写新名称并确认授权。</p>
+<input type="file" id="zip" accept=".zip" aria-label="声音包"><p><button onclick="createRole(true)">导入快速包</button></p>
+<small>快速包含原声与文字，请妥善保管。</small></details></section></aside>
+<div><section><h2>02　准备文稿</h2>
+<div class="bar">听写语言 <select id="asr"><option value="yue">粤语</option><option value="zh">普通话</option></select>
+<button onclick="record(this,false)">录一段</button></div>
+<p>可直接在下方打字，也可以按顺序添加多段 WAV，每段最多 120 秒、20 MB。</p>
+<input type="file" id="clips" multiple accept=".wav" aria-label="多段听写">
+<div id="parts"></div>
+<p><button onclick="merge()">按顺序追加到文稿</button></p>
+<textarea id="text" rows="6" placeholder="输入普通话或粤语文字，或追加听写结果。每次最多 500 字。"></textarea>
+<div class="bar">输出语言 <select id="lang"><option value="yue">粤语</option><option value="zh">普通话</option></select>
+<button onclick="rewrite()">预览词表改写</button></div>
+<div id="review" hidden><p>请核对人名、数字和语义。词表只覆盖部分表达。</p><textarea id="proposal" rows="4"></textarea>
+<button onclick="$('text').value=$('proposal').value;$('review').hidden=true">采用改写</button> <button onclick="$('review').hidden=true">保留原稿</button></div>
+</section><section><h2>03　合成与交付</h2>
+<div class="bar"><button class="primary" onclick="speak()">生成配音</button><a hidden id="save" download="配音.wav">下载 WAV</a><span id="result"></span></div>
+<audio controls id="player"></audio><small>合成使用当前文稿。首次加载较慢，切换角色后请重新生成。</small></section></div></main>
+<script>
+const $=id=>document.getElementById(id),val=id=>$(id).value.trim(),msg=t=>$('msg').textContent=t
+const key=location.hash.slice(1)||sessionStorage.ct
+if(key){sessionStorage.ct=key;history.replaceState(null,'','/')}
+let busy=false,stopRec=null
+async function task(fn){
+ if(busy||stopRec)return msg('请先完成当前操作')
+ busy=true;msg('正在处理，请稍候…')
+ try{msg(await fn()||'完成')}catch(e){msg(e.message)}finally{busy=false}
+}
+async function api(op,data={}){
+ const r=await fetch('/v1/'+op,{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify(data)})
+ if(!r.ok)throw Error((await r.json()).error||'连接失效，请从启动窗口重新打开')
+ return r.headers.get('Content-Type').includes('json')?r.json():r.blob()
+}
+async function list(name=val('role')){
+ const d=await api('roles');$('device').textContent='CantoneseText　/　'+d.device.toUpperCase()
+ $('role').replaceChildren(...d.roles.map(n=>new Option(n,n)))
+ if(d.roles.includes(name))$('role').value=name
+ return d.roles.length?'已连接，请选择声音并准备文稿':'请先创建一个声音'
+}
+function refresh(){task(()=>list())}
+function play(id,blob){let a=$(id);if(a.src)URL.revokeObjectURL(a.src);a.src=URL.createObjectURL(blob);return a.src}
+function preview(){task(async()=>{play('ref',await api('preview',{role:val('role')}));await $('ref').play()})}
+function pack(){task(async()=>{const role=val('role'),a=document.createElement('a');a.href=URL.createObjectURL(await api('export',{role}));a.download=role+'.zip';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)})}
+function encode(file){if(!file||file.size>20000000)throw Error('请先选择文件，最大 20 MB');return new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result.split(',')[1]);r.onerror=no;r.readAsDataURL(file)})}
+let sample
+function setSample(f){sample=f;$('prompt').value='';$('consent').checked=false;$('newRef').hidden=!f;if(f)play('newRef',f)}
+$('role').onchange=()=>{$('ref').pause();$('ref').removeAttribute('src');$('ref').load()}
+$('sample').onchange=e=>setSample(e.target.files[0])
+function transcribe(){task(async()=>{const f=sample,lang=val('src'),d=await api('asr',{lang,data:await encode(f)});if(f===sample)$('prompt').value=d.text;return '请校对原文'})}
+function createRole(imp){task(async()=>{
+ const role=val('name'),consent=$('consent').checked
+ if(!consent||!role)throw Error('请填名称并确认授权')
+ await api(imp?'import':'create',{role,consent,lang:val('src'),text:val('prompt'),data:await encode(imp?$('zip').files[0]:sample)})
+ await list(role);$('consent').checked=false;return '已保存 '+role
+})}
+function material(){task(async()=>{
+ const role=val('role')
+ if(!role||!$('consent').checked||!sample)throw Error('请选角色、提供参考音并确认授权')
+ if(!confirm('确认这段录音属于「'+role+'」，并授权用于模型训练？'))return '已取消'
+ const d=await api('material',{role,lang:val('src'),text:val('prompt'),consent:true,data:await encode(sample)})
+ $('consent').checked=false
+ return role+' 已积累 '+d.count+' 段训练素材，尚未训练'
+})}
+function add(files){task(async()=>{
+ const lang=val('asr')
+ for(const file of files){
+ const d=await api('asr',{lang,data:await encode(file)})
+ const item=document.createElement('div'),t=document.createElement('textarea');t.value=d.text
+ item.append(file.name,t)
+ for(const [label,fn] of [['上移',()=>item.previousElementSibling?.before(item)],['下移',()=>item.nextElementSibling?.after(item)],['移除',()=>item.remove()]]){
+ const b=document.createElement('button');b.textContent=label;b.onclick=fn;item.append(b)}
+ $('parts').append(item)
+ }return '请核对分段，按顺序追加到文稿'
+})}
+$('clips').onchange=e=>{add([...e.target.files]);e.target.value=''}
+function merge(){const rows=[...$('parts').querySelectorAll('textarea')];if(!rows.length)return msg('还没有听写片段')
+ $('text').value=[val('text'),...rows.map(t=>t.value)].filter(Boolean).join('\n');$('parts').replaceChildren();msg('已追加，可继续编辑')}
+function rewrite(){task(async()=>{$('proposal').value=(await api('rewrite',{lang:val('lang'),text:val('text')})).text;$('review').hidden=false;return '请核对预览'})}
+function speak(){task(async()=>{
+ const role=val('role'),lang=val('lang'),text=val('text')
+ if(!role||!text||text.length>500)throw Error('请选角色并输入 1–500 字')
+ $('save').hidden=true;$('result').textContent='';$('player').pause()
+ const blob=await api('speak',{role,lang,text})
+ $('save').href=play('player',blob);$('save').hidden=false;$('result').textContent=role+' · '+(lang==='zh'?'普通话':'粤语')
+ return '已生成，请试听确认后下载'
+})}
+function wav(samples,sr){
+ let a=new ArrayBuffer(44+samples.length*2),v=new DataView(a)
+ const str=(i,s)=>[...s].forEach((c,j)=>v.setUint8(i+j,c.charCodeAt(0)))
+ str(0,'RIFF');str(8,'WAVEfmt ');str(36,'data')
+ for(let [i,n] of [[4,a.byteLength-8],[16,16],[24,sr],[28,sr*2],[40,a.byteLength-44]])v.setUint32(i,n,true)
+ for(let [i,n] of [[20,1],[22,1],[32,2],[34,16]])v.setUint16(i,n,true)
+ samples.forEach((x,i)=>v.setInt16(44+2*i,Math.max(-1,Math.min(1,x))*32767,true))
+ return new File([a],'录音.wav',{type:'audio/wav'})
+}
+async function record(button,isRef){
+ if(stopRec)return stopRec()
+ if(busy)return
+ busy=true;let stream,ctx
+ try{
+ stream=await navigator.mediaDevices.getUserMedia({audio:true});ctx=new AudioContext();await ctx.resume()
+ const src=ctx.createMediaStreamSource(stream),proc=ctx.createScriptProcessor(4096,1,1),chunks=[],label=button.textContent
+ proc.onaudioprocess=e=>chunks.push(e.inputBuffer.getChannelData(0).slice())
+ src.connect(proc);proc.connect(ctx.destination);button.textContent='停止录音';msg('正在录音，点击停止。'+(isRef?'建议 5–8 秒':'最长 119 秒'))
+ const timer=setTimeout(()=>stopRec?.(),isRef?9500:119000)
+ stopRec=()=>{clearTimeout(timer);proc.disconnect();src.disconnect();stream.getTracks().forEach(t=>t.stop());ctx.close();button.textContent=label;stopRec=null;busy=false
+ const x=new Float32Array(chunks.length*4096);chunks.forEach((c,i)=>x.set(c,i*4096))
+ const f=wav(x,ctx.sampleRate);if(isRef){$('sample').value='';setSample(f);msg('已录好，请识别原话')}else add([f])}
+ }catch(e){stream?.getTracks().forEach(t=>t.stop());ctx?.close();busy=false;msg('录音不可用，请允许麦克风访问或导入 WAV')}
+}
+refresh()
+</script></html>
