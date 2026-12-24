@@ -13,6 +13,7 @@ source=(root/'webui.py').read_text(encoding='utf8')
 for old,new in [('server_name="0.0.0.0"','server_name="127.0.0.1"'),('tmp = os.path.join(now_dir, "TEMP")','tmp = '+repr(tempfile.mkdtemp(dir=W/'temp')))]:
     if old not in source:raise RuntimeError('Unexpected upstream webui.py version')
     source=source.replace(old,new)
+source=source.replace('server_port=webui_port_main,','server_port=9847,')
 if '--test' in sys.argv:
     source=source.split('    app.queue().launch(')[0]+'\nprint("Training UI built",len(app.blocks))\n'
 sys.argv=['webui.py','zh_CN']
