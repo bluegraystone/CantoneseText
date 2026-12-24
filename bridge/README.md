@@ -1,3 +1,5 @@
+> 此页仅适用于 Bridge 0.1。使用新版双向翻译请阅读 [用户指南](../docs/USER.md)、[开发者指南](../docs/DEVELOPER.md) 或 [Agent 指南](../AGENTS.md)。
+
 # Lara｜粤语与普通话配音模块 0.1 阶段交付说明
 
 Lara，你好！

@@ -1,3 +1,5 @@
+> 此页仅适用于 Bridge 0.1。使用新版双向翻译请阅读 [用户指南](../docs/USER.md)、[开发者指南](../docs/DEVELOPER.md) 或 [Agent 指南](../AGENTS.md)。
+
 # Lara 的开发 Agent 交接指南
 
 适用于 bridge/。请先读 [阶段说明](README.md)、[接口契约](API.md) 和 [版本记录](CHANGELOG.md)。界面操作见 [客户指南](客户操作指南.md)。

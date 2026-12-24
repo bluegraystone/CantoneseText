@@ -1,19 +1,23 @@
-# CantoneseText
+# CantoneseText · 粤声
 
-Windows x64 普通话和粤语离线配音工具，使用 GPT-SoVITS v2Pro 和 SenseVoice。开发中。
+Windows 本地普通话与粤语双向翻译。输入文字或 WAV，可查看、修改译文，生成目标语言的语音，分别保存 TXT 和 WAV。
 
-## 恢复环境
+| 你要做什么 | 从这里开始 |
+|---|---|
+| 第一次使用，翻译或制作配音 | [用户操作指南](docs/USER.md) |
+| 部署、调用接口、替换模型或排查环境 | [开发者指南](docs/DEVELOPER.md) |
+| 由开发 Agent 接手、测试、打包 | [Agent 交接与验收](AGENTS.md) |
+| 核对历史版本和验证范围 | [更新记录](CHANGELOG.md) |
 
-1. 把仓库下载到短路径，例如 D:\CantoneseText。使用 Python 3.10+ 执行 python restore.py 补齐识别模型和识别库。
-2. 从 [上游整合包](https://huggingface.co/lj1995/GPT-SoVITS-windows-package/resolve/main/GPT-SoVITS-v2pro-20250604.7z) 下载普通版。SHA-256 为 bd60d0796553ff05d8568136e199c13e0dc22ebe2ed24273134e34ed6f215cd6 。用 7-Zip 解压到仓库根目录，确保 GPT-SoVITS-v2pro-20250604/runtime/python.exe 存在。预留 30 GB。
-3. 在 cmd 中执行 call env.cmd，然后执行 runtime\python.exe -X utf8 ..\work\recognize.py ..\work\asr\yue.wav auto 测试粤语。普通话替换为 zh.wav。
+## 先确定拿到的是什么
 
-## 目标
+| 手上的文件 | 下一步 |
+|---|---|
+| 已装好引擎的整套目录 | 双击 `Dual/Start.cmd`，首次使用选“引擎默认声音” |
+| 双向翻译交付 ZIP | 解压出的 `Dual` 文件夹与引擎根目录的 `env.cmd` 同级。含双向翻译模型，仍需要语音引擎 |
+| GitHub 源码 | 先按开发者指南恢复运行环境、听写和翻译资源。仓库不含模型权重 |
+| 原有 Bridge 0.1 集成 | 继续用 [Bridge 文档](bridge/README.md) 和 [原接口](bridge/API.md)，迁移前核对差异 |
 
-录音创建多个授权角色，语音听写或手动输入文字，可编辑文案，普通话与粤语分别可选。口语改写默认关闭。训练与推理分离。未完成的功能以代码实测为准。
+推荐入口是 **Dual**。根目录的 `Start.cmd` 启动旧配音工具，`Train.cmd` 单独启动训练页面。Dual 和 Bridge 都使用本机 17861 端口，请先关掉其中一个再启动另一个。
 
-仅使用本人或获授权的声音。不要提交录音、权重、训练集或缓存。各上游组件和模型受各自许可约束。
-
-## 双向翻译
-
-[Dual 使用与恢复说明](Dual/README.md) · 支持普通话与粤语互译，文字或 WAV 输入，译文和音频输出。保留原有 Bridge，两个服务使用同一端口，请分别启动。训练入口为本机 9847 端口。
+基于 [a16eae2](https://github.com/bluegraystone/CantoneseText/commit/a16eae2) 整理。已验证开发机四条短句路径。长文质量、客户设备和全新系统部署仍需单独验收。

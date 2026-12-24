@@ -1,3 +1,5 @@
+> 此页仅适用于 Bridge 0.1。使用新版双向翻译请阅读 [用户指南](../docs/USER.md)、[开发者指南](../docs/DEVELOPER.md) 或 [Agent 指南](../AGENTS.md)。
+
 # CantoneseText Bridge 0.1 · 本机 HTTP API
 
 本接口供引擎同机后端调用。浏览器跨域、远程网关、异步任务与多客户隔离尚未提供。
